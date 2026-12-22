@@ -628,14 +628,28 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       }
     });
 
+    const onKeyDownCaptureProp = props.onKeyDownCapture;
+
+  // Disable auto-select in the capture phase, before the composite passes
+  // the key to the active item. If the key moves to another item and the
+  // items change (for example, switching tabs during a search), the
+  // auto-select effect must not move back to the previous item. Setting
+  // this in the bubble-phase onKeyDown handler is too late.
+  // See https://github.com/ariakit/ariakit/issues/8929
+    const onKeyDownCapture = useEvent(
+    (event: ReactKeyboardEvent<HTMLType>) => {
+      if (!event.repeat) {
+        canAutoSelectRef.current = false;
+      }
+      onKeyDownCaptureProp?.(event);
+    },
+    );
+
     const onKeyDownProp = props.onKeyDown;
     const showOnKeyPressProp = useBooleanEvent(showOnKeyPress ?? canShow);
 
     const onKeyDown = useEvent((event: ReactKeyboardEvent<HTMLType>) => {
       onKeyDownProp?.(event);
-      if (!event.repeat) {
-        canAutoSelectRef.current = false;
-      }
       if (event.defaultPrevented) return;
       if (!store) return;
       const { open } = store.getState();
@@ -752,10 +766,11 @@ export const useCombobox = createHook<TagName, ComboboxOptions>(
       onCompositionStart,
       onCompositionEnd,
       onMouseDown,
-      onKeyDown,
+      onKeyDownCapture,
+        onKeyDown,
       onBlur,
     };
-    props = htmlProps;
+        props = htmlProps;
     const scrollItemIntoView = getScrollItemIntoView(store);
 
     props = useComposite<TagName>({
